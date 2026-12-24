@@ -1,0 +1,15 @@
+{
+  "name": "freier-schachtrainer",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Freier Schachtrainer auf Deutsch, läuft ganz im Browser",
+  "license": "GPL-3.0-or-later",
+  "scripts": {
+    "start": "python3 -m http.server 8123 --directory docs",
+    "test": "node --test tests/inhalt.test.cjs"
+  },
+  "devDependencies": {
+    "chess.js": "1.4.0",
+    "stockfish": "19.0.2"
+  }
+}

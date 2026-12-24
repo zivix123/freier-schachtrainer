@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Freier Schachtrainer</title>
+<meta name="description" content="Freier Schachtrainer auf Deutsch: Taktik, Eröffnungen, Strategie, Endspiele, Spielen gegen den Computer und Aufgaben aus den eigenen Partien. Ohne Anmeldung, der Lernstand bleibt im Browser.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://lichess.org https://api.chess.com; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 2 2'%3E%3Cpath fill='%23f3ead2' d='M0 0h2v2H0z'/%3E%3Cpath fill='%235b8791' d='M1 0h1v1H1zM0 1h1v1H0z'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="figuren.css">
+<style>
+@font-face{font-family:"Instrument Sans";font-weight:400 700;font-display:swap;src:url(schriften/instrument-sans-latin-wght-normal.woff2) format("woff2")}
+@font-face{font-family:"Sofia Sans Condensed";font-weight:700;font-display:swap;src:url(schriften/sofia-sans-condensed-latin-700-normal.woff2) format("woff2")}
+@font-face{font-family:"Sofia Sans Condensed";font-weight:800;font-display:swap;src:url(schriften/sofia-sans-condensed-latin-800-normal.woff2) format("woff2")}
+:root{color-scheme:light dark;--feld:light-dark(#f4bd2f,#4a3a10);--aufFeld:light-dark(#17130a,#fbeec6);--bg:light-dark(#fff,#171614);--ink:light-dark(#17130a,#f3efe4);--leise:light-dark(#5d574a,#b5ae9d);--linie:light-dark(#ddd8cb,#3b3831);--rot:light-dark(#c22a1c,#ff8a78);--gut:light-dark(#17616e,#7fd0dd);--leiste:light-dark(#17130a,#0c0b09);--hell:#f3ead2;--dunkel:#5b8791;--flaeche:light-dark(#f6f3ea,#24221e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Instrument Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Sofia Sans Condensed","Arial Narrow",sans-serif;font-weight:800;line-height:1.05;margin:0;text-wrap:balance}
+h1{font-size:26px}h2{font-size:34px}h3{font-size:21px;margin-top:26px}
+p{margin:10px 0;max-width:65ch}ul{margin:8px 0;padding-left:20px}li{margin:4px 0}
+button,select,input,textarea{font:inherit;color:inherit}
+button{min-height:44px;border:1.5px solid var(--ink);background:none;border-radius:6px;padding:8px 14px;font-weight:600;cursor:pointer}
+button:hover{background:var(--flaeche)}button.voll{background:var(--ink);color:var(--bg)}button.voll:hover{opacity:.88}
+button:disabled{opacity:.4;cursor:default}
+:focus-visible{outline:3px solid var(--rot);outline-offset:2px}
+select,input,textarea{width:100%;min-height:44px;font-size:16px;border:1.5px solid var(--linie);background:var(--bg);border-radius:6px;padding:8px 10px}
+label{display:block;font-weight:600;margin-top:12px}label>select,label>input,label>textarea{margin-top:4px;font-weight:400}
+label.haken{display:flex;gap:10px;align-items:center;font-weight:500;min-height:44px}label.haken input{width:22px;min-height:22px;flex:none;margin:0;accent-color:var(--rot)}
+header{background:var(--leiste);color:#fbeec6;display:flex;flex-wrap:wrap;align-items:center;gap:4px 24px;padding:10px 20px 0}
+header h1{padding-bottom:8px}
+nav{display:flex;overflow-x:auto;flex:1 1 420px;order:3;scrollbar-width:none}
+nav a{flex:none;color:inherit;text-decoration:none;padding:11px 13px;font-weight:600;border-radius:6px 6px 0 0}
+nav a[aria-current]{background:var(--feld);color:var(--aufFeld)}
+main{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);min-height:calc(100vh - 66px)}
+#feld{background:var(--feld);color:var(--aufFeld);padding:20px}
+#tisch{max-width:min(680px,calc(100vh - 290px));min-width:min(100%,340px);margin:0 auto;position:sticky;top:16px}
+#lage{font-size:18px;font-weight:600;min-height:54px;display:flex;align-items:center;margin:0 0 8px;max-width:none}
+#rahmen{position:relative}
+#brett{display:grid;grid-template-columns:repeat(8,1fr);aspect-ratio:1;border:3px solid #17130a;user-select:none;-webkit-user-select:none}
+#brett button{all:unset;box-sizing:border-box;position:relative;background:var(--hell);cursor:default}
+#brett button.d{background:var(--dunkel)}
+#brett button.zug::before{content:"";position:absolute;inset:0;background:#f4bd2f;opacity:.55}
+#brett button.wahl::before{content:"";position:absolute;inset:0;background:#c22a1c;opacity:.45}
+#brett button.mark::before{content:"";position:absolute;inset:0;box-shadow:inset 0 0 0 4px #c22a1c}
+#brett button.schach::before{content:"";position:absolute;inset:0;background:radial-gradient(#e01e10 25%,transparent 72%)}
+#brett button.kann::after{content:"";position:absolute;inset:36%;border-radius:50%;background:#17130a;opacity:.42}
+#brett button.kann.voll-f::after{inset:5%;background:none;border:5px solid #17130a}
+#brett button:focus-visible{outline:4px solid #c22a1c;outline-offset:-4px;z-index:2}
+#brett button.eigen{cursor:grab;touch-action:none}
+.f{position:absolute;inset:3%;background-size:cover;z-index:1;pointer-events:none}
+#geist{position:fixed;inset:auto;z-index:9;pointer-events:none}
+.k{position:absolute;font-size:13px;line-height:1;font-weight:700;color:#24454d;pointer-events:none}.d .k{color:#fffaf0}
+.k.r{left:3px;top:3px}.k.l{right:3px;bottom:3px}
+#pfeile{position:absolute;inset:3px;width:calc(100% - 6px);height:calc(100% - 6px);pointer-events:none;z-index:3}
+#wandel{position:absolute;inset:0;background:#17130acc;display:flex;align-items:center;justify-content:center;gap:8px;z-index:5}
+#wandel[hidden]{display:none}#wandel button{width:20%;aspect-ratio:1;background:#f3ead2;position:relative}
+#antwort{min-height:58px;margin-top:10px;font-weight:500}#antwort p{margin:0;max-width:none}
+#antwort .gut,#antwort .schlecht{font-weight:700}
+.reihe{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+#feld button:not(#brett button):not(#wandel button){border-color:var(--aufFeld)}#feld .reihe button:hover{background:#ffffff38}
+#feld .voll{background:var(--aufFeld)!important;color:var(--feld)}
+#tafel{padding:28px clamp(16px,3vw,44px) 40px}
+.leise{color:var(--leise)}.klein{font-size:14px}
+.liste{list-style:none;padding:0;margin:14px 0;border-top:1.5px solid var(--ink)}
+.liste li{margin:0;border-bottom:1px solid var(--linie)}
+.liste button{display:grid;grid-template-columns:1fr auto;gap:2px 12px;width:100%;border:0;border-radius:0;text-align:left;padding:11px 6px;font-weight:600;align-items:center}
+.liste small{font-weight:400;color:var(--leise);font-size:14px}.liste [aria-current]{background:var(--feld);color:var(--aufFeld)}.liste [aria-current] small{color:inherit}
+.stand{font-weight:700;color:var(--gut);white-space:nowrap;font-size:14px}
+.merk{background:var(--feld);color:var(--aufFeld);padding:14px 16px;font-weight:600;margin:16px 0;max-width:65ch}
+.zuege{display:flex;flex-wrap:wrap;gap:2px;margin:12px 0;font-variant-numeric:tabular-nums}
+.zuege button{min-height:36px;padding:4px 8px;border:0;font-weight:500}.zuege [aria-current]{background:var(--feld);color:var(--aufFeld)}
+.zuege i{font-style:normal;padding:6px 2px 6px 8px;color:var(--leise)}.zuege .fehler{color:var(--rot);font-weight:700}.zuege [aria-current].fehler{color:var(--aufFeld);text-decoration:underline}
+.wahl-r{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}.wahl-r button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.ero{display:grid;grid-template-columns:1fr auto auto;gap:6px 18px;margin:12px 0;max-width:65ch}.ero>:not(:nth-child(3n+1)){text-align:right;font-variant-numeric:tabular-nums}.ero .tief{color:var(--rot);font-weight:700}
+.phase{display:grid;grid-template-columns:100px 1fr 34px;gap:10px;align-items:center;margin:6px 0}.phase b{background:var(--feld);height:22px;min-width:3px}
+summary{font-family:"Sofia Sans Condensed","Arial Narrow",sans-serif;font-weight:800;font-size:21px;min-height:44px;display:flex;align-items:center;gap:8px;cursor:pointer;margin-top:16px}summary::before{content:"+";width:14px}[open]>summary::before{content:"−"}#stand[hidden]{display:none}#tafel a{color:var(--gut)}
+.tage{display:grid;grid-template-columns:repeat(14,1fr);gap:4px;align-items:end;height:92px;margin-top:12px}
+.tage div{display:flex;flex-direction:column;justify-content:flex-end;height:100%;text-align:center;font-size:13px;color:var(--leise)}
+.tage b{display:block;background:var(--feld);min-height:3px}
+#kurve{display:block;width:100%;height:110px;background:var(--flaeche);margin:14px 0;cursor:pointer}
+footer{background:var(--leiste);color:#d8cfb4;padding:16px 20px;font-size:14px}footer a{color:#f4bd2f}footer p{max-width:none;margin:4px 0}
+@media(max-width:820px){main{grid-template-columns:minmax(0,1fr)}#feld{padding:10px 12px 14px}#tisch{position:static;max-width:560px}#lage{font-size:16px;min-height:44px}.k{font-size:10px}header{padding:8px 12px 0}h1{font-size:22px}h2{font-size:30px}nav a{padding:11px 10px}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Schachtrainer <span id="wer"></span></h1>
+  <nav aria-label="Bereiche">
+    <a href="#heute">Heute</a><a href="#taktik">Taktik</a><a href="#eigene">Eigene Fehler</a><a href="#eroeffnung">Eröffnung</a><a href="#strategie">Strategie</a><a href="#endspiel">Endspiel</a><a href="#spielen">Spielen</a><a href="#auswerten">Auswerten</a>
+  </nav>
+</header>
+<main>
+  <section id="feld" aria-label="Schachbrett">
+    <div id="tisch">
+      <p id="lage" role="status">Das Brett wird aufgebaut …</p>
+      <div id="rahmen"><div id="brett"></div><svg id="pfeile" viewBox="0 0 8 8" aria-hidden="true"></svg><div id="wandel" hidden role="dialog" aria-label="Umwandlung wählen"></div></div>
+      <div id="antwort" aria-live="polite"></div>
+      <div class="reihe" id="knoepfe"></div>
+    </div>
+  </section>
+  <section id="tafel" aria-label="Lektion"></section>
+</main>
+<footer>
+  <p>Lektionen und Eröffnungen sind mit der Schach-Engine Stockfish geprüft. Taktikaufgaben aus der <a href="https://database.lichess.org/#puzzles">Sammlung von Lichess</a> (CC0).</p>
+  <p>Enthält <a href="https://github.com/nmrugg/stockfish.js">Stockfish.js 19</a> (GPLv3), <a href="https://github.com/jhlywa/chess.js">chess.js</a> (BSD-2) und die Figuren von Colin M. L. Burnett (GPLv2+). Schriften: Instrument Sans und Sofia Sans Condensed (OFL).</p>
+  <p>Der Schachtrainer ist freie Software unter der GPLv3. <a href="https://github.com/zivix123/freier-schachtrainer">Quelltext und Anleitung</a> · <a href="daten.html">Was mit deinen Daten passiert</a></p>
+  <p id="speicher" role="status"></p>
+</footer>
+<script src="chess.js"></script>
+<script src="inhalt.js"></script>
+<script src="lichess.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

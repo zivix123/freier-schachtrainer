@@ -1,0 +1,3 @@
+// node werkzeuge/varianten-pruefen.cjs <teil 0-3>: meldet Züge der Übungsseite, die mehr als 0,45 Bauern kosten
+global.window={};require('../docs/inhalt.js');const {Chess}=require('chess.js');const T=+process.argv[2]||0;const l=window.EROEFFNUNGEN;
+(async()=>{const e=require('./uci.cjs')();await e.ask('uci',/^uciok/);for(let i=T;i<l.length;i+=4){const o=l[i],c=new Chess(),v=[];let a=30;for(const z of o.zuege){const s=z.split('|')[0],t=c.turn();c.move(s);const b=(await e.go(c.fen(),'depth 14')).l[0].s;if(a+b>45)v.push((t==o.seite?'!! ':'')+s+' '+(a+b));a=b}const r=(await e.go(c.fen(),'depth 17')).l[0];console.log(o.id,o.seite,'Weiß',c.turn()=='w'?r.s:-r.s,r.pv.slice(0,3).join(' '),v.join(', '))}e.kill()})()

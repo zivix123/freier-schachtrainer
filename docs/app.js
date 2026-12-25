@@ -231,6 +231,8 @@ const spaeter = (f, ms) => { clearTimeout(uhr); uhr = setTimeout(f, ms); };
 const THEMA = {alle:'Alle', mt:'Matt', ga:'Gabel', fe:'Fesselung', sp:'Spieß', ab:'Abzug', al:'Ablenkung', op:'Opfer', gr:'Grundreihe', ge:'Gefangene Figur', ve:'Verteidigung', en:'Endspiel'};
 const LISTE = LICHESS.trim().split('\n').map(z => { const [id, fen, zuege, w, t] = z.split(','); return {id, fen, zuege, w:+w, t:t.split(' ')}; }), NACH_ID = new Map(LISTE.map(a => [String(a.id), a]));
 let tk = {thema:'alle'};
+// Knopf nach einer gelösten Aufgabe: die Stellung auf dem Brett gegen den Computer ausspielen. Entfällt, wenn die Partie dort zu Ende ist
+const ausspielen = (seite, name) => !B.spiel.isGameOver() && ['Von hier weiterspielen', () => { sp.vor = {fen:B.spiel.fen(), seite, name}; location.hash = 'spielen'; }];
 const Taktik = {
   start(id) {
     const p = P(), k = p.karten, passt = a => tk.thema === 'alle' || a.t.includes(tk.thema);
@@ -246,7 +248,7 @@ const Taktik = {
     lage(`${FARBE[c]} am Zug: ` + (a.matt ? `Matt in ${a.matt === 1 ? 'einem Zug' : a.matt + ' Zügen'}` : 'Finde den besten Zug'));
     sag(); this.leiste(); this.tafel();
   },
-  leiste() { knoepfe(this.fertig ? [['Nächste Aufgabe', () => this.start(), 1], ['Nochmal ansehen', () => this.start(this.a.id)]] : [['Tipp', () => this.tipp()], ['Lösung zeigen', () => this.loesung()], ['Andere Aufgabe', () => this.start()]]); },
+  leiste() { knoepfe(this.fertig ? [['Nächste Aufgabe', () => this.start(), 1], ['Nochmal ansehen', () => this.start(this.a.id)], ausspielen(this.a.fen.split(' ')[1], 'Taktikaufgabe')] : [['Tipp', () => this.tipp()], ['Lösung zeigen', () => this.loesung()], ['Andere Aufgabe', () => this.start()]]); },
   zug(m) {
     const soll = this.a.zug[this.i], ist = m.from + m.to + (m.promotion || '');
     if (ist !== soll && !B.spiel.isCheckmate()) {
@@ -693,7 +695,7 @@ const Eigene = {stand:'', meldung:'', laeuft:false, holt:false, art:'alle', meng
     B.zeige(a.fen, {sicht:c, darf:c, beiZug:m => this.zug(m)}); if (a.vor) { B.letzter = [a.vor.slice(0,2), a.vor.slice(2,4)]; B.mal(); }
     lage(`Gegen ${a.geg}, Zug ${a.nr}: Du hast ${de(a.san)} gespielt. Was war besser?`); sag(); this.leiste(); this.tafel();
   },
-  leiste() { knoepfe(this.zu ? [['Nächste Aufgabe', () => this.naechste(), 1]] : [['Tipp', () => { this.sauber = false; B.marken = [this.a.best.slice(0,2)]; B.mal(); sag('', '', 'Diese Figur sollte ziehen.'); }], ['Lösung zeigen', () => { this.sauber = false; this.ende(null); }], ['Andere Aufgabe', () => this.naechste()]]); },
+  leiste() { knoepfe(this.zu ? [['Nächste Aufgabe', () => this.naechste(), 1], ausspielen(this.a.fen.split(' ')[1], 'Eigene Partie')] : [['Tipp', () => { this.sauber = false; B.marken = [this.a.best.slice(0,2)]; B.mal(); sag('', '', 'Diese Figur sollte ziehen.'); }], ['Lösung zeigen', () => { this.sauber = false; this.ende(null); }], ['Andere Aufgabe', () => this.naechste()]]); },
   async zug(m) {
     const a = this.a, u = m.from + m.to + (m.promotion || ''); B.darf = ''; B.mal();
     if (u === a.best || B.spiel.isCheckmate()) return this.ende(m);

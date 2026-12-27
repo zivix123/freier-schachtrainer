@@ -290,7 +290,7 @@ const Taktik = {
       {thema:w => { tk.thema = w; this.start(); }, stufe:w => { p.tw = Math.max(700, Math.min(2400, p.tw + +w)); p.tz = Date.now(); sichern(); this.start(); }}); }
 };
 const GRUND = [['t',5,'Taktikaufgaben','taktik','Direkt hier auf dem Brett'],['e',1,'Eröffnung üben','eroeffnung',''],['s',1,'Strategielektion','strategie',''],['n',1,'Endspiel ausspielen','endspiel',''],['p',1,'Partie spielen','spielen','Mit Trainer, der bei Fehlern warnt']];
-const plan = () => D.eigen.length ? [GRUND[0], ['x',3,'Eigene Fehler','eigene','Aus deinen Partien'], ...GRUND.slice(1)] : GRUND;
+const plan = () => Eigene.neue().length || heute('x') ? [GRUND[0], ['x',3,'Eigene Fehler','eigene','Aus deinen Partien'], ...GRUND.slice(1)] : GRUND;
 const Heute = {
   start() { Taktik.start(); },
   tafel() {
@@ -584,6 +584,10 @@ const pgnTeile = t => t.replace(/\r/g, '').replace(/^\uFEFF/, '').split(/\n(?=\[
 const tempoOk = tc => { const m = /^(\d+)(?:\+(\d+))?$/.exec(tc || ''); return !m || +m[1] + 40 * (m[2] || 0) >= 180; }; // ohne Bullet
 const Eigene = {stand:'', meldung:'', laeuft:false, holt:false, art:'alle', menge:25, a:null,
   alle() { return D.eigen; },
+  // Erledigt ist, was gelöst oder aufgelöst wurde, auch wenn dieselbe Stellung mit gleichem Zug aus einer anderen Partie stammt. Das kommt nicht von selbst wieder
+  neue() { const k = P().karten, l = this.alle(), stell = a => a.fen.split(' ').slice(0, 4).join(' ') + a.best, weg = new Set(l.filter(a => k['x:' + a.id]).map(stell)); return l.filter(a => !k['x:' + a.id] && !weg.has(stell(a))); },
+  patzer() { const k = P().karten; return this.alle().filter(a => k['x:' + a.id] && !k['x:' + a.id].b); },
+  nochmal:false,
   start() { this.a = null; this.naechste(); this.werte(); },
   // Nimmt neue Partien auf. Jede: {id, farbe, gegner, ms, erg (1, 0,5, 0 oder null), ero, sans}
   aufnehmen(l) {
@@ -656,7 +660,7 @@ const Eigene = {stand:'', meldung:'', laeuft:false, holt:false, art:'alle', meng
       while (M === Eigene && D.offen.length) {
         const x = D.offen[0], d = D, n = D.offen.length; this.stand = n === 1 ? 'Die letzte Partie wird ausgewertet …' : `Auswertung läuft, noch ${n} Partien …`; this.standZeigen();
         if (!await this.pruefe(x) || d !== D) { if (d !== D) continue; await new Promise(r => setTimeout(r, 150)); continue; } // unterbrochen, zum Beispiel durch einen Bereichswechsel
-        this.stand = ''; if (M === Eigene && !this.a && D.eigen.length) this.naechste(); else if (M === Eigene && !$('konten')?.contains(document.activeElement)) this.tafel();
+        this.stand = ''; if (M === Eigene && !this.a && this.neue().length) this.naechste(); else if (M === Eigene && !$('konten')?.contains(document.activeElement)) this.tafel();
       }
     } catch { engineFehlt(); }
     this.stand = ''; this.laeuft = false; if (M === Eigene) this.standZeigen();
@@ -688,9 +692,13 @@ const Eigene = {stand:'', meldung:'', laeuft:false, holt:false, art:'alle', meng
     return fertig(ph);
   },
   naechste() {
-    const voll = this.alle(), k = P().karten, l = this.art === 'alle' ? voll : voll.filter(a => a.art === this.art), rest = l.filter(a => a.id !== this.a?.id);
-    const a = this.a = rest.find(a => faellig('x:' + a.id)) || (n => n[Math.random() * Math.min(30, n.length) | 0])(rest.filter(a => !k['x:' + a.id])) || rest[Math.random() * rest.length | 0] || l[0];
-    if (!a) { B.zeige(undefined, {sicht:'w', darf:''}); lage('Lade deine Partien, dann entstehen hier Aufgaben'); sag(); knoepfe([]); return this.tafel(); }
+    const passt = a => this.art === 'alle' || a.art === this.art, voll = this.nochmal ? this.patzer() : this.neue(), l = voll.filter(passt), rest = l.filter(a => a.id !== this.a?.id);
+    const a = this.a = rest[Math.random() * Math.min(30, rest.length) | 0] || l[0] || null; // zuerst die neuesten Partien
+    if (!a) {
+      const da = this.alle().length, war = this.nochmal; this.nochmal = false; this.zu = true; B.zeige(undefined, {sicht:'w', darf:''});
+      lage(!da ? 'Lade deine Partien, dann entstehen hier Aufgaben' : war ? 'Alle Wiederholungen geschafft' : this.art !== 'alle' && this.neue().length ? 'Zu diesem Thema ist alles erledigt' : 'Alle Aufgaben erledigt');
+      sag('', '', da ? 'Lade weitere Partien, dann kommen neue Aufgaben dazu.' : ''); knoepfe([war && this.neue().length && ['Weiter mit neuen Aufgaben', () => { this.art = 'alle'; this.naechste(); }, 1]]); return this.tafel();
+    }
     this.sauber = true; this.zu = false; const c = a.fen.split(' ')[1];
     B.zeige(a.fen, {sicht:c, darf:c, beiZug:m => this.zug(m)}); if (a.vor) { B.letzter = [a.vor.slice(0,2), a.vor.slice(2,4)]; B.mal(); }
     lage(`Gegen ${a.geg}, Zug ${a.nr}: Du hast ${de(a.san)} gespielt. Was war besser?`); sag(); this.leiste(); this.tafel();
@@ -723,11 +731,11 @@ const Eigene = {stand:'', meldung:'', laeuft:false, holt:false, art:'alle', meng
   // Der Browser darf Chess.com nicht abrufen: die Monatsdateien lassen sich dort trotzdem von Hand laden
   ccLinks() { const d = new Date(), n = encodeURIComponent(D.chesscom.toLowerCase()); return [0, 1, 2].map(i => { const t = new Date(d.getFullYear(), d.getMonth() - i, 1), m = String(t.getMonth() + 1).padStart(2, '0'); return `<a href="https://api.chess.com/pub/player/${n}/games/${t.getFullYear()}/${m}/pgn" target="_blank" rel="noreferrer">${t.toLocaleDateString('de-DE', {month:'long', year:'numeric'})}</a>`; }).join(', '); },
   tafel() {
-    const l = this.alle(), b = this.bilanz(), k = P().karten, geloest = l.filter(a => k['x:' + a.id]?.b > 0).length, alt = {li:$('lichess')?.value, cc:$('chesscom')?.value, offen:$('konten')?.open};
+    const l = this.alle(), b = this.bilanz(), k = P().karten, neu = this.neue().length, patzer = this.patzer().length, alt = {li:$('lichess')?.value, cc:$('chesscom')?.value, offen:$('konten')?.open};
     const arten = Object.keys(ART).filter(a => a === 'alle' || l.some(x => x.art === a)), zahl = v => v.toLocaleString('de-DE', {maximumFractionDigits:1});
     const rate = b ? Object.fromEntries(Object.entries(b.phase).map(([q, [z, f]]) => [q, z ? f / z * 100 : 0])) : null, max = rate ? Math.max(.1, ...Object.values(rate)) : 1;
     const da = Object.keys(D.spiele).length;
-    tafel(`<h2>Eigene Fehler</h2>${l.length ? `<p>${l.length} Aufgaben aus deinen Partien, ${geloest} gelöst. Jede zeigt eine Stellung, in der du einen klar besseren Zug hattest.</p>` : `<p>${b && !D.offen.length ? 'In den bisherigen Partien war kein grober Fehler.' : 'Aus deinen Fehlern werden Aufgaben. Gib an, wo du spielst, und die Schach-Engine sucht in deinen Partien nach verpassten Zügen.'}</p>`}
+    tafel(`<h2>Eigene Fehler</h2>${l.length ? `<p>${l.length} Aufgaben aus deinen Partien, davon ${neu} noch neu. Jede zeigt eine Stellung, in der du einen klar besseren Zug hattest. Was du erledigt hast, kommt nicht wieder.</p>${patzer || this.nochmal ? `<div class="reihe"><button data-t="nochmal">${this.nochmal ? 'Zurück zu neuen Aufgaben' : `Nicht geschaffte wiederholen (${patzer})`}</button></div>` : ''}` : `<p>${b && !D.offen.length ? 'In den bisherigen Partien war kein grober Fehler.' : 'Aus deinen Fehlern werden Aufgaben. Gib an, wo du spielst, und die Schach-Engine sucht in deinen Partien nach verpassten Zügen.'}</p>`}
       <p class="merk" id="stand" role="status" hidden></p>
       ${arten.length > 2 ? `<h3>Was möchtest du üben?</h3><div class="wahl-r">${arten.map(a => `<button data-t="art" data-w="${a}" aria-pressed="${this.art === a}">${ART[a]}</button>`).join('')}</div>` : ''}
       <details id="konten" ${alt.offen ?? !da ? 'open' : ''}><summary>Partien laden</summary>
@@ -742,7 +750,7 @@ const Eigene = {stand:'', meldung:'', laeuft:false, holt:false, art:'alle', meng
         <p class="leise">Aus ${b.n} ausgewerteten ${b.n === 1 ? 'Partie' : 'Partien'}. Gezählt sind Züge, die mindestens 1,5 Bauern kosten, solange die Partie noch offen war.</p>
         ${['w', 'b'].filter(c => b.ero[c].length).map(c => `<h3>Deine Eröffnungen mit ${FARBE[c]}</h3><div class="ero"><b>Eröffnung</b><b>Partien</b><b>Punkte</b>${b.ero[c].map(e => `<span>${esc(e[0])}</span><span>${e[1]}</span><span class="${e[1] >= 10 && e[2] < b.schnitt[c] - 5 ? 'tief' : ''}">${e[2]} %</span>`).join('')}</div>`).join('')}
         ${b.ero.w.length + b.ero.b.length ? `<p class="leise">Punkte: Sieg zählt ganz, Remis halb. Bei wenigen Partien sagt die Zahl kaum etwas. Rot steht deshalb nur, was ab zehn Partien mindestens 6 Prozentpunkte unter deinem Schnitt mit dieser Farbe liegt.</p>` : ''}` : ''}`,
-      {art:w => { this.art = w; this.naechste(); }, holen:() => this.holen(), waehlen:() => dateiWahl('.pgn,application/x-chess-pgn,text/plain', f => this.datei(f)), menge:w => { this.menge = +w; }});
+      {art:w => { this.art = w; this.naechste(); }, nochmal:() => { this.nochmal = !this.nochmal; this.art = 'alle'; this.naechste(); }, holen:() => this.holen(), waehlen:() => dateiWahl('.pgn,application/x-chess-pgn,text/plain', f => this.datei(f)), menge:w => { this.menge = +w; }});
     this.standZeigen();
   }
 };

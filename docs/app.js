@@ -233,14 +233,20 @@ const LISTE = LICHESS.trim().split('\n').map(z => { const [id, fen, zuege, w, t]
 let tk = {thema:'alle'};
 // Knopf nach einer gelösten Aufgabe: die Stellung auf dem Brett gegen den Computer ausspielen. Entfällt, wenn die Partie dort zu Ende ist
 const ausspielen = (seite, name) => !B.spiel.isGameOver() && ['Von hier weiterspielen', () => { sp.vor = {fen:B.spiel.fen(), seite, name}; location.hash = 'spielen'; }];
-const Taktik = {
+const Taktik = {nochmal:false,
+  patzer() { const k = P().karten; return Object.keys(k).filter(x => x.startsWith('t:') && !k[x].b && NACH_ID.has(x.slice(2))).map(x => NACH_ID.get(x.slice(2))); },
+  // Erledigtes kommt nicht von selbst wieder. Nicht Geschafftes nur auf Wunsch (nochmal)
   start(id) {
-    const p = P(), k = p.karten, passt = a => tk.thema === 'alle' || a.t.includes(tk.thema);
-    const dran = tk.thema === 'alle' ? Object.keys(k).filter(x => x.startsWith('t:') && faellig(x) && Date.now() - k[x].z > 6e5 && NACH_ID.has(x.slice(2))).map(x => NACH_ID.get(x.slice(2))) : [];
-    const neu = LISTE.filter(a => passt(a) && !k['t:' + a.id]); let nah = [];
-    for (let d = 75; !nah.length && d < 3000; d *= 2) nah = neu.filter(a => Math.abs(a.w - p.tw) <= d);
-    const wahl = dran.length && (Math.random() < .4 || !nah.length) ? dran : nah.length ? nah : LISTE.filter(passt);
-    const a = this.a = {...((id !== undefined && NACH_ID.get(String(id))) || wahl[Math.random() * wahl.length | 0])};
+    const p = P(), k = p.karten, passt = a => tk.thema === 'alle' || a.t.includes(tk.thema); let wahl = [];
+    if (id !== undefined && NACH_ID.has(String(id))) wahl = [NACH_ID.get(String(id))];
+    else if (this.nochmal) { const l = this.patzer(); wahl = l.filter(a => a.id !== this.a?.id); if (!wahl.length) wahl = l; }
+    else { const neu = LISTE.filter(a => passt(a) && !k['t:' + a.id]); for (let d = 75; !wahl.length && neu.length && d < 6000; d *= 2) wahl = neu.filter(a => Math.abs(a.w - p.tw) <= d); }
+    if (!wahl.length) {
+      const war = this.nochmal; this.nochmal = false; this.a = null; this.fertig = true; B.zeige(undefined, {sicht:'w', darf:''});
+      lage(war ? 'Alle Wiederholungen geschafft' : tk.thema === 'alle' ? 'Alle Aufgaben erledigt' : 'Zu diesem Thema ist alles erledigt'); sag();
+      knoepfe([(war || tk.thema !== 'alle') && ['Weiter mit neuen Aufgaben', () => { tk.thema = 'alle'; this.start(); }, 1]]); return this.tafel();
+    }
+    const a = this.a = {...wahl[Math.random() * wahl.length | 0]};
     if (a.zuege) { const [v, ...z] = a.zuege.split(' '), c = new Chess(a.fen); c.move(zug(v)); a.fen = c.fen(); a.vor = v; a.zug = z; a.matt = a.t.includes('mt') ? Math.ceil(z.length / 2) : 0; }
     this.i = 0; this.sauber = true; this.fertig = false;
     const c = a.fen.split(' ')[1]; B.zeige(a.fen, {sicht:c, darf:c, beiZug:m => this.zug(m)});
@@ -265,7 +271,7 @@ const Taktik = {
     this.fertig = true; B.darf = ''; B.mal(); const a = this.a, erst = !P().karten['t:' + a.id];
     merke('t:' + a.id, this.sauber, 't'); const text = erst && a.w ? this.werte() : '';
     const themen = a.w ? a.t.filter(t => THEMA[t]).map(t => THEMA[t]) : [];
-    sag('gut', this.sauber ? 'Gelöst!' : 'Geschafft.', (themen.length ? `Thema: ${themen.join(', ')}. ` : '') + text + (this.sauber ? '' : ' Die Aufgabe kommt heute noch einmal.'));
+    sag('gut', this.sauber ? 'Gelöst!' : 'Geschafft.', (themen.length ? `Thema: ${themen.join(', ')}. ` : '') + text + (this.sauber ? '' : ' Du findest sie im Bereich Taktik unter „Nicht geschaffte wiederholen“.'));
     this.leiste(); this.tafel();
   },
   // Wertung wie beim Elo-System: Nur der erste Versuch je Aufgabe zählt
@@ -280,19 +286,20 @@ const Taktik = {
     const schritt = () => { if (this.i >= this.a.zug.length) return this.ende(); B.zieh(zug(this.a.zug[this.i++])); spaeter(schritt, 800); }; schritt();
   },
   tafel() { if (M === Heute) return Heute.tafel();
-    const p = P(), k = p.karten, gel = Object.keys(k).filter(x => x.startsWith('t:') && k[x].b > 0).length;
+    const p = P(), k = p.karten, gel = Object.keys(k).filter(x => x.startsWith('t:') && k[x].b > 0).length, patzer = this.patzer().length;
     tafel(`<h2>Taktik</h2><p>Die meisten Partien unter Amateuren entscheidet die Taktik. Such vor jedem Zug in dieser Reihenfolge: Schachs, Schlagzüge, Drohungen.</p>
       <p class="merk">Deine Taktikwertung: ${Math.round(p.tw)}</p>
       <div class="wahl-r"><button data-t="stufe" data-w="-150">Leichtere Aufgaben</button><button data-t="stufe" data-w="150">Schwerere Aufgaben</button></div>
+      ${patzer || this.nochmal ? `<div class="reihe"><button data-t="nochmal">${this.nochmal ? 'Zurück zu neuen Aufgaben' : `Nicht geschaffte wiederholen (${patzer})`}</button></div>` : ''}
       <h3>Thema</h3><div class="wahl-r">${Object.entries(THEMA).map(([q, t]) => `<button data-t="thema" data-w="${q}" aria-pressed="${tk.thema === q}">${t}</button>`).join('')}</div>
       <p><b>${gel}</b> Aufgaben gelöst, heute ${heute('t')} geübt. Im Vorrat sind ${LISTE.length.toLocaleString('de-DE')}.</p>
-      <p class="leise">Du bekommst Aufgaben, die ungefähr zu deiner Wertung passen. Sie steigt und fällt mit jedem ersten Versuch. Falsch gelöste Aufgaben kommen noch am selben Tag wieder, gelöste nach 1, 3, 7, 21 und 60 Tagen.</p>`,
-      {thema:w => { tk.thema = w; this.start(); }, stufe:w => { p.tw = Math.max(700, Math.min(2400, p.tw + +w)); p.tz = Date.now(); sichern(); this.start(); }}); }
+      <p class="leise">Du bekommst Aufgaben, die ungefähr zu deiner Wertung passen. Sie steigt und fällt mit jedem ersten Versuch. Was du erledigt hast, kommt nicht wieder.</p>`,
+      {nochmal:() => { this.nochmal = !this.nochmal; tk.thema = 'alle'; this.start(); }, thema:w => { this.nochmal = false; tk.thema = w; this.start(); }, stufe:w => { this.nochmal = false; p.tw = Math.max(700, Math.min(2400, p.tw + +w)); p.tz = Date.now(); sichern(); this.start(); }}); }
 };
 const GRUND = [['t',5,'Taktikaufgaben','taktik','Direkt hier auf dem Brett'],['e',1,'Eröffnung üben','eroeffnung',''],['s',1,'Strategielektion','strategie',''],['n',1,'Endspiel ausspielen','endspiel',''],['p',1,'Partie spielen','spielen','Mit Trainer, der bei Fehlern warnt']];
 const plan = () => Eigene.neue().length || heute('x') ? [GRUND[0], ['x',3,'Eigene Fehler','eigene','Aus deinen Partien'], ...GRUND.slice(1)] : GRUND;
 const Heute = {
-  start() { Taktik.start(); },
+  start() { Taktik.nochmal = false; Taktik.start(); },
   tafel() {
     const vor = {e:naechstes(EROEFFNUNGEN,'e:').name, s:naechstes(STRATEGIE,'s:').name, n:naechstes(ENDSPIELE,'n:').name};
     const rest = plan().filter(([a, n]) => heute(a) < n).length;

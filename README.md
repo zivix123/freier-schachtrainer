@@ -6,7 +6,7 @@ Schach üben auf Deutsch, direkt im Browser: Taktik, Eröffnungen, Strategie, En
 
 ## Was er kann
 
-- **Taktik:** 5000 Aufgaben von Lichess, passend zu deiner Wertung. Falsch gelöste kommen wieder.
+- **Taktik:** 5000 Aufgaben von Lichess, passend zu deiner Wertung. Erledigte kommen nicht wieder, nicht geschaffte kannst du auf Wunsch wiederholen.
 - **Eigene Fehler:** Benutzername bei Lichess eintragen, die Schach-Engine sucht in deinen Partien nach verpassten Zügen und macht Aufgaben daraus. Partien von Chess.com und anderswo gehen als PGN-Datei (das übliche Textformat für Schachpartien).
 - **Eröffnungen, Strategie, Endspiele:** kurze Lektionen zum Mitspielen auf dem Brett.
 - **Spielen:** fünf Stärken, auf Wunsch mit einem Trainer, der vor groben Fehlern warnt.
